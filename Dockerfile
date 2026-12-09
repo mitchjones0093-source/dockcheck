@@ -26,7 +26,6 @@ COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY --from=builder /app/next.config.ts ./next.config.ts
 
 RUN mkdir -p /app/data
-VOLUME ["/app/data"]
 EXPOSE 3001
 
 CMD ["npm", "run", "start"]
