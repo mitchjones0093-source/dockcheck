@@ -9,7 +9,10 @@ import {
   CalendarClock,
   Check,
   Copy,
+  Download,
+  ExternalLink,
   KeyRound,
+  Mail,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -108,7 +111,9 @@ export function FounderScorecardView() {
     }
   }
 
-  async function triggerCron(action: "overdue_sweep" | "weekly_digest") {
+  async function triggerCron(
+    action: "overdue_sweep" | "weekly_digest" | "lead_drip_sweep"
+  ) {
     setCronResult(null);
     const res = await fetch("/api/founder/scorecard", {
       method: "POST",
@@ -121,8 +126,31 @@ export function FounderScorecardView() {
     const data = await res.json();
     if (res.ok) {
       setCronResult(`${action}: ${JSON.stringify(data.result)}`);
+      if (action === "lead_drip_sweep") {
+        await loadScorecard(passphrase);
+      }
     } else {
       setCronResult(data.error || "Failed");
+    }
+  }
+
+  async function handleExportLeadsCsv() {
+    try {
+      const res = await fetch("/api/founder/leads/csv", {
+        headers: { "x-founder-passphrase": passphrase },
+      });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `dockcheck-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      // ignore download error
     }
   }
 
@@ -321,13 +349,13 @@ export function FounderScorecardView() {
 
               <div className="panel p-4">
                 <div className="text-[11px] uppercase font-bold text-rose-300">
-                  Free Benchmark Hook
+                  Lead Magnet &amp; Benchmark
                 </div>
                 <div className="mt-1 text-2xl font-extrabold tabular-nums">
-                  {scorecard.benchmarkRuns} runs
+                  {scorecard.totalLeadsCaptured} leads
                 </div>
                 <div className="text-xs text-[#7d88a2]">
-                  ${Math.round(scorecard.totalHiddenLeakageExposed).toLocaleString("en-US")} exposed
+                  {scorecard.benchmarkRuns} benchmarks · {scorecard.totalKitDownloads} kit downloads
                 </div>
               </div>
 
@@ -506,21 +534,148 @@ export function FounderScorecardView() {
               )}
             </div>
 
+            {/* Captured Leads & Kit Pipeline */}
+            <div className="panel p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1f2638] pb-3">
+                <div className="flex items-center gap-2.5">
+                  <Mail className="h-4.5 w-4.5 text-emerald-400" />
+                  <div>
+                    <h2 className="text-sm font-bold text-white">
+                      Captured Leads &amp; Kit Pipeline ({scorecard.totalLeadsCaptured})
+                    </h2>
+                    <p className="text-xs text-[#8692ac]">
+                      {scorecard.totalKitDownloads} total kit downloads ·{" "}
+                      {scorecard.activeDripLeads} active in Day-2 / Day-5 drip sequence.
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleExportLeadsCsv}
+                  disabled={scorecard.totalLeadsCaptured === 0}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 cursor-pointer disabled:opacity-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Export Leads CSV
+                </button>
+              </div>
+
+              {scorecard.leads.length === 0 ? (
+                <p className="text-xs text-[#737f99]">
+                  No leads captured yet. Share <span className="font-mono text-indigo-300">/benchmark</span> to start capturing e-commerce ops/finance emails.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#1f2638] text-[10px] uppercase tracking-wider text-[#7e8aa6]">
+                      <tr>
+                        <th className="py-2 pr-3">Lead / Brand</th>
+                        <th className="py-2 pr-3">Modeled Leak</th>
+                        <th className="py-2 pr-3">Stack / Spend</th>
+                        <th className="py-2 pr-3">Source</th>
+                        <th className="py-2 pr-3">Drip Stage</th>
+                        <th className="py-2 pr-3">Downloads</th>
+                        <th className="py-2 text-right">Report</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#181f2f]">
+                      {scorecard.leads.map((lead) => {
+                        const dripLabel = lead.unsubscribedAt
+                          ? "Unsubscribed"
+                          : lead.dripStage === 0
+                            ? "Day 0 Sent"
+                            : lead.dripStage === 1
+                              ? "Day 2 Sent"
+                              : "Day 5 Done";
+                        const utm = [lead.utmSource, lead.utmCampaign]
+                          .filter(Boolean)
+                          .join(" / ");
+                        return (
+                          <tr key={lead.id} className="hover:bg-[#0d121d]">
+                            <td className="py-2.5 pr-3">
+                              <div className="font-semibold text-white">
+                                {lead.email}
+                              </div>
+                              <div className="text-[11px] text-[#7c88a3]">
+                                {lead.companyName || "—"} ·{" "}
+                                {lead.createdAt.slice(0, 10)}
+                              </div>
+                            </td>
+                            <td className="py-2.5 pr-3 font-mono font-bold text-rose-300 tabular-nums">
+                              ${Math.round(lead.totalAnnualLeakage).toLocaleString("en-US")}/yr
+                              <div className="text-[10px] font-normal text-[#7c88a3]">
+                                {lead.estimatedLeakRatePct}% of PO
+                              </div>
+                            </td>
+                            <td className="py-2.5 pr-3 font-mono text-[11px] text-[#b4c0d9]">
+                              <span className="uppercase text-indigo-300">
+                                {lead.fulfillmentModel}
+                              </span>
+                              <div className="text-[10px] text-[#7c88a3]">
+                                ${Math.round(lead.monthlyPoSpend / 1000)}k/mo ·{" "}
+                                {lead.monthlyInvoices} inv
+                              </div>
+                            </td>
+                            <td className="py-2.5 pr-3 font-mono text-[11px] text-[#9aa6c0]">
+                              {utm || "direct"}
+                            </td>
+                            <td className="py-2.5 pr-3">
+                              <span
+                                className={`inline-block rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                                  lead.unsubscribedAt
+                                    ? "bg-rose-500/15 text-rose-300"
+                                    : lead.dripStage >= 2
+                                      ? "bg-emerald-500/15 text-emerald-300"
+                                      : "bg-indigo-500/15 text-indigo-300"
+                                }`}
+                              >
+                                {dripLabel}
+                              </span>
+                            </td>
+                            <td className="py-2.5 pr-3 font-mono text-[#c5d0e8]">
+                              {lead.downloadCount}
+                            </td>
+                            <td className="py-2.5 text-right">
+                              <Link
+                                href={`/benchmark/report/${encodeURIComponent(lead.kitToken)}`}
+                                target="_blank"
+                                className="inline-flex items-center gap-1 rounded border border-[#2b3650] bg-[#131a2a] px-2 py-1 text-[11px] font-semibold text-indigo-300 hover:border-indigo-400"
+                              >
+                                View
+                                <ExternalLink className="h-3 w-3" />
+                              </Link>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
             {/* Cron Controls */}
             <div className="panel p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-2.5">
                 <Bell className="h-4.5 w-4.5 text-indigo-400" />
                 <div>
                   <div className="text-sm font-bold text-white">
-                    Automated Cron Alert Worker Controls
+                    Automated Cron Alert &amp; Drip Worker Controls
                   </div>
                   <div className="text-xs text-[#8692ac]">
-                    Manually fire an overdue dispute sweep or weekly digest check right now.
+                    Manually fire an overdue dispute sweep, weekly digest, or lead follow-up drip right now.
                   </div>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => triggerCron("lead_drip_sweep")}
+                  className="rounded-lg border border-indigo-500/40 bg-indigo-500/15 px-3 py-1.5 text-xs font-semibold text-indigo-200 hover:bg-indigo-500/25 cursor-pointer"
+                >
+                  Run Lead Drip Sweep
+                </button>
                 <button
                   onClick={() => triggerCron("overdue_sweep")}
                   className="rounded-lg border border-[#2a344d] bg-[#141a28] px-3 py-1.5 text-xs font-semibold text-white hover:border-amber-400 cursor-pointer"

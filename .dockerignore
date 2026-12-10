@@ -1,0 +1,14 @@
+node_modules
+.next
+data
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.local
+.env.*.local
+.git
+.gitignore
+tsconfig.tsbuildinfo
+*.log
+npm-debug.log*

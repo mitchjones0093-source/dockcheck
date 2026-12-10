@@ -3,13 +3,16 @@ import {
   runOverdueDisputeSweep,
   runWeeklyRecoveryDigests,
 } from "../lib/alerts/dispatcher";
+import { runLeadDripSweep } from "../lib/lead-magnet/drip";
 
 const overdueCron = process.env.OVERDUE_CRON || "0 * * * *";
 const weeklyCron = process.env.WEEKLY_DIGEST_CRON || "0 8 * * 1";
+const leadDripCron = process.env.LEAD_DRIP_CRON || "30 * * * *";
 
-console.log("[DockCheck Worker] Starting automated supplier alert worker...");
+console.log("[DockCheck Worker] Starting automated supplier alert & lead drip worker...");
 console.log(`[DockCheck Worker] Overdue dispute sweep schedule: ${overdueCron}`);
 console.log(`[DockCheck Worker] Weekly recovery digest schedule: ${weeklyCron}`);
+console.log(`[DockCheck Worker] Lead magnet follow-up drip schedule: ${leadDripCron}`);
 
 cron.schedule(overdueCron, async () => {
   try {
@@ -32,5 +35,18 @@ cron.schedule(weeklyCron, async () => {
     );
   } catch (err) {
     console.error("[DockCheck Worker] Weekly digest failed:", err);
+  }
+});
+
+cron.schedule(leadDripCron, async () => {
+  try {
+    const result = await runLeadDripSweep();
+    if (result.sentDay2 > 0 || result.sentDay5 > 0) {
+      console.log(
+        `[DockCheck Worker] Lead drip sweep complete: checked=${result.checked}, day2=${result.sentDay2}, day5=${result.sentDay5}, skippedConverted=${result.skippedConverted}`
+      );
+    }
+  } catch (err) {
+    console.error("[DockCheck Worker] Lead drip sweep failed:", err);
   }
 });

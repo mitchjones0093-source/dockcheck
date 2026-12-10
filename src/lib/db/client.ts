@@ -190,6 +190,44 @@ function initializeTables(sqlite: DatabaseSyncLike) {
       notes TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS lead_captures (
+      id TEXT PRIMARY KEY,
+      workspace_id TEXT NOT NULL,
+      benchmark_submission_id TEXT,
+      email TEXT NOT NULL,
+      company_name TEXT,
+      kit_token TEXT NOT NULL,
+      unsubscribe_token TEXT NOT NULL,
+      monthly_po_spend REAL NOT NULL,
+      monthly_invoices INTEGER NOT NULL,
+      fulfillment_model TEXT NOT NULL,
+      overseas_supplier_pct REAL NOT NULL,
+      manual_audit_rate_pct REAL NOT NULL,
+      ops_hourly_rate REAL NOT NULL,
+      total_annual_leakage REAL NOT NULL,
+      estimated_leak_rate_pct REAL NOT NULL,
+      breakdown_json TEXT NOT NULL,
+      utm_source TEXT,
+      utm_medium TEXT,
+      utm_campaign TEXT,
+      referrer TEXT,
+      drip_stage INTEGER NOT NULL DEFAULT 0,
+      last_email_sent_at TEXT,
+      unsubscribed_at TEXT,
+      download_count INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_lead_captures_email
+      ON lead_captures (email);
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_lead_captures_kit_token
+      ON lead_captures (kit_token);
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_lead_captures_unsub_token
+      ON lead_captures (unsubscribe_token);
   `);
 }
 

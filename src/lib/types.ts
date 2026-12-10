@@ -29,6 +29,8 @@ export type AlertType =
 export type FunnelEventType =
   | "landing_view"
   | "benchmark_run"
+  | "lead_captured"
+  | "kit_downloaded"
   | "sample_run"
   | "real_upload"
   | "checkout_started"
@@ -240,6 +242,35 @@ export interface SprintSnapshotRecord {
   createdAt: string;
 }
 
+export interface LeadCaptureRecord {
+  id: string;
+  workspaceId: string;
+  benchmarkSubmissionId: string | null;
+  email: string;
+  companyName: string | null;
+  kitToken: string;
+  unsubscribeToken: string;
+  monthlyPoSpend: number;
+  monthlyInvoices: number;
+  fulfillmentModel: "3pl" | "amazon_fba" | "in_house";
+  overseasSupplierPct: number;
+  manualAuditRatePct: number;
+  opsHourlyRate: number;
+  totalAnnualLeakage: number;
+  estimatedLeakRatePct: number;
+  breakdown: BenchmarkLeakBreakdown;
+  utmSource: string | null;
+  utmMedium: string | null;
+  utmCampaign: string | null;
+  referrer: string | null;
+  dripStage: number;
+  lastEmailSentAt: string | null;
+  unsubscribedAt: string | null;
+  downloadCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface FounderScorecard {
   sprintStartDate: string;
   paidTarget: number;
@@ -250,6 +281,9 @@ export interface FounderScorecard {
   arrCashEstimate: number;
   landingViews: number;
   benchmarkRuns: number;
+  totalLeadsCaptured: number;
+  totalKitDownloads: number;
+  activeDripLeads: number;
   sampleRuns: number;
   realUploads: number;
   checkoutStarts: number;
@@ -259,6 +293,7 @@ export interface FounderScorecard {
   totalCreditsRecovered: number;
   gateStatus: "ON_TRACK" | "VALIDATED" | "NEEDS_DISTRIBUTION";
   snapshots: SprintSnapshotRecord[];
+  leads: LeadCaptureRecord[];
   recentEvents: Array<{
     id: string;
     workspaceId: string;

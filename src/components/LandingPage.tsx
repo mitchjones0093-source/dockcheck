@@ -426,6 +426,40 @@ export function LandingPage() {
         </div>
       </section>
 
+      {/* Free Lead Magnet Callout — Capture Non-Ready Visitors */}
+      <section className="border-t border-[#181f2e] bg-gradient-to-r from-indigo-950/35 via-[#0d1220] to-emerald-950/25 py-8">
+        <div className="mx-auto max-w-6xl px-5">
+          <div className="panel border-indigo-500/40 bg-[#0d121f]/90 p-5 sm:p-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="space-y-1.5 max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/35 bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-rose-300">
+                <Sparkles className="h-3 w-3" />
+                Free Resource · No Invoice Upload Needed
+              </div>
+              <h2 className="text-lg font-extrabold text-white sm:text-xl">
+                Not ready to upload a real invoice yet? Get the Free Supplier Leakage &amp; Dispute Kit.
+              </h2>
+              <p className="text-xs leading-relaxed text-[#a8b3cc]">
+                Calculate your hidden annual billing leakage in 30 seconds and unlock a personalized{" "}
+                <strong className="text-white">4-Tab Excel 3-Way Match Workbook</strong> (live formulas),{" "}
+                <strong className="text-white">Printable CFO Leakage Report</strong>, and{" "}
+                <strong className="text-white">5 Copy-Ready Supplier Dispute Scripts</strong>.
+              </p>
+            </div>
+
+            <div className="shrink-0">
+              <Link
+                href="/benchmark#kit"
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-xs font-bold text-white hover:bg-emerald-500 shadow-lg shadow-emerald-950/40 transition"
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                Calculate Leak &amp; Unlock Free Kit
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* 5+ Leak Types */}
       <section
         id="leaks"

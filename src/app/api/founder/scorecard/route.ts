@@ -8,6 +8,7 @@ import {
   runOverdueDisputeSweep,
   runWeeklyRecoveryDigests,
 } from "@/lib/alerts/dispatcher";
+import { runLeadDripSweep } from "@/lib/lead-magnet/drip";
 
 export async function GET(req: NextRequest) {
   const pass =
@@ -51,6 +52,10 @@ export async function POST(req: NextRequest) {
     }
     if (action === "weekly_digest") {
       const res = await runWeeklyRecoveryDigests();
+      return NextResponse.json({ ok: true, action, result: res });
+    }
+    if (action === "lead_drip_sweep") {
+      const res = await runLeadDripSweep();
       return NextResponse.json({ ok: true, action, result: res });
     }
     if (action === "record_snapshot") {

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { and, desc, eq, ne } from "drizzle-orm";
 import { db, newId, nowIso } from "./client";
 import {
@@ -7,6 +8,7 @@ import {
   benchmarkSubmissionsTable,
   discrepanciesTable,
   funnelEventsTable,
+  leadCapturesTable,
   sprintSnapshotsTable,
   workspacesTable,
 } from "./schema";
@@ -23,6 +25,7 @@ import type {
   DiscrepancyResolution,
   FounderScorecard,
   FunnelEventType,
+  LeadCaptureRecord,
   MatchMode,
   MathWarning,
   ParsedInvoice,
@@ -999,6 +1002,239 @@ export async function createSprintSnapshot(input: {
   };
 }
 
+function mapLeadCapture(
+  row: typeof leadCapturesTable.$inferSelect
+): LeadCaptureRecord {
+  const defaultBreakdown: BenchmarkLeakBreakdown = {
+    priceCreepAnnual: 0,
+    shortShipAnnual: 0,
+    surchargeAnnual: 0,
+    ghostSkuAnnual: 0,
+    duplicateRiskAnnual: 0,
+    totalAnnualLeakage: row.totalAnnualLeakage,
+    monthlyLeakage: Math.round((row.totalAnnualLeakage / 12) * 100) / 100,
+    hoursWastedMonthly: 0,
+    laborCostAnnual: 0,
+    estimatedLeakRatePct: row.estimatedLeakRatePct,
+    paybackDaysOnAnnualPlan: 1,
+    peerPercentile: 50,
+  };
+  return {
+    id: row.id,
+    workspaceId: row.workspaceId,
+    benchmarkSubmissionId: row.benchmarkSubmissionId ?? null,
+    email: row.email,
+    companyName: row.companyName ?? null,
+    kitToken: row.kitToken,
+    unsubscribeToken: row.unsubscribeToken,
+    monthlyPoSpend: row.monthlyPoSpend,
+    monthlyInvoices: row.monthlyInvoices,
+    fulfillmentModel:
+      (row.fulfillmentModel as "3pl" | "amazon_fba" | "in_house") || "3pl",
+    overseasSupplierPct: row.overseasSupplierPct,
+    manualAuditRatePct: row.manualAuditRatePct,
+    opsHourlyRate: row.opsHourlyRate,
+    totalAnnualLeakage: row.totalAnnualLeakage,
+    estimatedLeakRatePct: row.estimatedLeakRatePct,
+    breakdown: safeParseJson<BenchmarkLeakBreakdown>(
+      row.breakdownJson,
+      defaultBreakdown
+    ),
+    utmSource: row.utmSource ?? null,
+    utmMedium: row.utmMedium ?? null,
+    utmCampaign: row.utmCampaign ?? null,
+    referrer: row.referrer ?? null,
+    dripStage: row.dripStage,
+    lastEmailSentAt: row.lastEmailSentAt ?? null,
+    unsubscribedAt: row.unsubscribedAt ?? null,
+    downloadCount: row.downloadCount,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export async function getLeadByEmail(
+  email: string
+): Promise<LeadCaptureRecord | null> {
+  const normalized = email.trim().toLowerCase();
+  const rows = await db
+    .select()
+    .from(leadCapturesTable)
+    .where(eq(leadCapturesTable.email, normalized))
+    .limit(1);
+  return rows[0] ? mapLeadCapture(rows[0]) : null;
+}
+
+export async function getLeadByKitToken(
+  kitToken: string
+): Promise<LeadCaptureRecord | null> {
+  const cleaned = kitToken.trim();
+  if (!cleaned) return null;
+  const rows = await db
+    .select()
+    .from(leadCapturesTable)
+    .where(eq(leadCapturesTable.kitToken, cleaned))
+    .limit(1);
+  return rows[0] ? mapLeadCapture(rows[0]) : null;
+}
+
+export async function getLeadByUnsubscribeToken(
+  unsubscribeToken: string
+): Promise<LeadCaptureRecord | null> {
+  const cleaned = unsubscribeToken.trim();
+  if (!cleaned) return null;
+  const rows = await db
+    .select()
+    .from(leadCapturesTable)
+    .where(eq(leadCapturesTable.unsubscribeToken, cleaned))
+    .limit(1);
+  return rows[0] ? mapLeadCapture(rows[0]) : null;
+}
+
+export async function listLeadCaptures(): Promise<LeadCaptureRecord[]> {
+  const rows = await db
+    .select()
+    .from(leadCapturesTable)
+    .orderBy(desc(leadCapturesTable.createdAt));
+  return rows.map(mapLeadCapture);
+}
+
+export async function upsertLeadCapture(input: {
+  workspaceId: string;
+  benchmarkSubmissionId: string | null;
+  email: string;
+  companyName?: string | null;
+  params: BenchmarkSubmissionInput;
+  breakdown: BenchmarkLeakBreakdown;
+  utmSource?: string | null;
+  utmMedium?: string | null;
+  utmCampaign?: string | null;
+  referrer?: string | null;
+}): Promise<{ lead: LeadCaptureRecord; isExisting: boolean }> {
+  const normalizedEmail = input.email.trim().toLowerCase();
+  const cleanedCompany = input.companyName?.trim() || null;
+  const now = nowIso();
+  const existing = await getLeadByEmail(normalizedEmail);
+
+  if (existing) {
+    // Repeat submission: update benchmark & company without restarting drip or changing kitToken
+    await db
+      .update(leadCapturesTable)
+      .set({
+        benchmarkSubmissionId:
+          input.benchmarkSubmissionId ?? existing.benchmarkSubmissionId,
+        companyName: cleanedCompany ?? existing.companyName,
+        monthlyPoSpend: input.params.monthlyPoSpend,
+        monthlyInvoices: input.params.monthlyInvoices,
+        fulfillmentModel: input.params.fulfillmentModel,
+        overseasSupplierPct: input.params.overseasSupplierPct,
+        manualAuditRatePct: input.params.manualAuditRatePct,
+        opsHourlyRate: input.params.opsHourlyRate,
+        totalAnnualLeakage: input.breakdown.totalAnnualLeakage,
+        estimatedLeakRatePct: input.breakdown.estimatedLeakRatePct,
+        breakdownJson: JSON.stringify(input.breakdown),
+        utmSource: existing.utmSource ?? input.utmSource?.trim() ?? null,
+        utmMedium: existing.utmMedium ?? input.utmMedium?.trim() ?? null,
+        utmCampaign: existing.utmCampaign ?? input.utmCampaign?.trim() ?? null,
+        referrer: existing.referrer ?? input.referrer?.trim() ?? null,
+        updatedAt: now,
+      })
+      .where(eq(leadCapturesTable.id, existing.id));
+
+    const refreshed = await getLeadByEmail(normalizedEmail);
+    if (!refreshed) throw new Error("Failed to reload updated lead capture");
+    return { lead: refreshed, isExisting: true };
+  }
+
+  const id = newId("lead");
+  const kitToken = crypto.randomBytes(16).toString("hex");
+  const unsubscribeToken = crypto.randomBytes(16).toString("hex");
+
+  await db.insert(leadCapturesTable).values({
+    id,
+    workspaceId: input.workspaceId,
+    benchmarkSubmissionId: input.benchmarkSubmissionId,
+    email: normalizedEmail,
+    companyName: cleanedCompany,
+    kitToken,
+    unsubscribeToken,
+    monthlyPoSpend: input.params.monthlyPoSpend,
+    monthlyInvoices: input.params.monthlyInvoices,
+    fulfillmentModel: input.params.fulfillmentModel,
+    overseasSupplierPct: input.params.overseasSupplierPct,
+    manualAuditRatePct: input.params.manualAuditRatePct,
+    opsHourlyRate: input.params.opsHourlyRate,
+    totalAnnualLeakage: input.breakdown.totalAnnualLeakage,
+    estimatedLeakRatePct: input.breakdown.estimatedLeakRatePct,
+    breakdownJson: JSON.stringify(input.breakdown),
+    utmSource: input.utmSource?.trim() || null,
+    utmMedium: input.utmMedium?.trim() || null,
+    utmCampaign: input.utmCampaign?.trim() || null,
+    referrer: input.referrer?.trim() || null,
+    dripStage: 0,
+    lastEmailSentAt: null,
+    unsubscribedAt: null,
+    downloadCount: 0,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const created = await getLeadByEmail(normalizedEmail);
+  if (!created) throw new Error("Failed to create lead capture");
+  return { lead: created, isExisting: false };
+}
+
+export async function incrementLeadDownloadCount(
+  leadId: string
+): Promise<void> {
+  const rows = await db
+    .select()
+    .from(leadCapturesTable)
+    .where(eq(leadCapturesTable.id, leadId))
+    .limit(1);
+  if (!rows[0]) return;
+  await db
+    .update(leadCapturesTable)
+    .set({
+      downloadCount: (rows[0].downloadCount || 0) + 1,
+      updatedAt: nowIso(),
+    })
+    .where(eq(leadCapturesTable.id, leadId));
+}
+
+export async function markLeadDripSent(input: {
+  leadId: string;
+  dripStage: number;
+}): Promise<void> {
+  const now = nowIso();
+  await db
+    .update(leadCapturesTable)
+    .set({
+      dripStage: input.dripStage,
+      lastEmailSentAt: now,
+      updatedAt: now,
+    })
+    .where(eq(leadCapturesTable.id, input.leadId));
+}
+
+export async function markLeadUnsubscribed(
+  unsubscribeToken: string
+): Promise<LeadCaptureRecord | null> {
+  const lead = await getLeadByUnsubscribeToken(unsubscribeToken);
+  if (!lead) return null;
+  if (!lead.unsubscribedAt) {
+    const now = nowIso();
+    await db
+      .update(leadCapturesTable)
+      .set({
+        unsubscribedAt: now,
+        updatedAt: now,
+      })
+      .where(eq(leadCapturesTable.id, lead.id));
+  }
+  return getLeadByUnsubscribeToken(unsubscribeToken);
+}
+
 export async function getFounderScorecard(): Promise<FounderScorecard> {
   const workspaces = await db.select().from(workspacesTable);
   const runs = await db
@@ -1006,6 +1242,11 @@ export async function getFounderScorecard(): Promise<FounderScorecard> {
     .from(auditRunsTable)
     .where(ne(auditRunsTable.isSample, 1));
   const benchmarks = await db.select().from(benchmarkSubmissionsTable);
+  const leadRows = await db
+    .select()
+    .from(leadCapturesTable)
+    .orderBy(desc(leadCapturesTable.createdAt));
+  const leads = leadRows.map(mapLeadCapture);
   const snapshots = await db
     .select()
     .from(sprintSnapshotsTable)
@@ -1034,7 +1275,7 @@ export async function getFounderScorecard(): Promise<FounderScorecard> {
   }
 
   let landingViews = 0;
-  let benchmarkRuns = benchmarks.length;
+  const benchmarkRuns = benchmarks.length;
   let sampleRuns = 0;
   let realUploads = 0;
   let checkoutStarts = 0;
@@ -1047,6 +1288,12 @@ export async function getFounderScorecard(): Promise<FounderScorecard> {
     if (e.eventType === "checkout_started") checkoutStarts += 1;
     if (e.eventType === "export_downloaded") exportsDownloaded += 1;
   }
+
+  const totalLeadsCaptured = leads.length;
+  const totalKitDownloads = leads.reduce((s, l) => s + l.downloadCount, 0);
+  const activeDripLeads = leads.filter(
+    (l) => !l.unsubscribedAt && l.dripStage < 2
+  ).length;
 
   const totalHiddenLeakageExposed = benchmarks.reduce(
     (s, b) => s + b.totalAnnualLeakage,
@@ -1065,7 +1312,10 @@ export async function getFounderScorecard(): Promise<FounderScorecard> {
   const gateStatus =
     paidWorkspaces >= paidTarget
       ? "VALIDATED"
-      : realUploads > 0 || checkoutStarts > 0 || benchmarkRuns > 0
+      : realUploads > 0 ||
+          checkoutStarts > 0 ||
+          benchmarkRuns > 0 ||
+          totalLeadsCaptured > 0
         ? "ON_TRACK"
         : "NEEDS_DISTRIBUTION";
 
@@ -1079,6 +1329,9 @@ export async function getFounderScorecard(): Promise<FounderScorecard> {
     arrCashEstimate: Math.round(arrCashEstimate * 100) / 100,
     landingViews,
     benchmarkRuns,
+    totalLeadsCaptured,
+    totalKitDownloads,
+    activeDripLeads,
     sampleRuns,
     realUploads,
     checkoutStarts,
@@ -1103,6 +1356,7 @@ export async function getFounderScorecard(): Promise<FounderScorecard> {
       notes: s.notes,
       createdAt: s.createdAt,
     })),
+    leads: leads.slice(0, 100),
     recentEvents: events.slice(0, 30).map((e) => ({
       id: e.id,
       workspaceId: e.workspaceId,

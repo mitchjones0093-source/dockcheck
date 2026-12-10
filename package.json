@@ -12,7 +12,7 @@
     "start:web": "next start --port 3001",
     "start:worker": "tsx src/worker/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx src/lib/audit/__tests__/reconcile.test.ts"
+    "test": "tsx src/lib/audit/__tests__/reconcile.test.ts && tsx src/lib/lead-magnet/__tests__/lead-magnet.test.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^1.2.12",
