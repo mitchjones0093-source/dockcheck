@@ -8,6 +8,7 @@ import {
   FileSpreadsheet,
   FileText,
   PackageX,
+  ShieldCheck,
   Upload,
   X,
 } from "lucide-react";
@@ -365,6 +366,14 @@ export function UploadAuditModal({
               {error}
             </div>
           )}
+
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-[11px] text-[#9aa8c4]">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+            <span>
+              Private &amp; isolated to your workspace — supplier pricing is never
+              shared or used to train AI models.
+            </span>
+          </div>
 
           <div className="flex items-center justify-end gap-2.5 pt-2">
             <button

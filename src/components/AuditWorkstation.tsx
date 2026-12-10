@@ -86,6 +86,9 @@ const CATEGORY_META: Record<
   },
 };
 
+const SUPPORT_EMAIL =
+  process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "mitchjones0093@gmail.com";
+
 function fmtMoney(n: number): string {
   return `$${n.toLocaleString("en-US", {
     minimumFractionDigits: 2,
@@ -1142,6 +1145,24 @@ export function AuditWorkstation() {
         onMarkDisputed={(runId) => handleRunStatus(runId, "disputed")}
         onPaywall={() => setUpgradeOpen(true)}
       />
+
+      <footer className="border-t border-[#181f2e] px-5 py-3.5 text-[11px] text-[#75819c]">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+            Private isolated workspace · Supplier invoices are never shared or used to train AI models
+          </span>
+          <span>
+            Built by Mitch · Weird 3PL CSV or PDF format? Email{" "}
+            <a
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className="text-indigo-300 hover:underline"
+            >
+              {SUPPORT_EMAIL}
+            </a>
+          </span>
+        </div>
+      </footer>
     </div>
   );
 }

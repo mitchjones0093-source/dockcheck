@@ -19,6 +19,9 @@ import {
   Upload,
 } from "lucide-react";
 
+const SUPPORT_EMAIL =
+  process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "mitchjones0093@gmail.com";
+
 export function LandingPage() {
   const router = useRouter();
   const [poFile, setPoFile] = useState<File | null>(null);
@@ -402,6 +405,22 @@ export function LandingPage() {
                   </a>
                 </div>
               </div>
+
+              {/* Founder & Data Privacy Trust Strip */}
+              <div className="flex items-start gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-[11px] leading-relaxed text-[#9aa8c4]">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                <span>
+                  <strong className="text-[#dce4f5]">Private by default:</strong>{" "}
+                  Isolated workspace · Your supplier pricing is never shared or
+                  used to train AI models. Built by Mitch — questions?{" "}
+                  <a
+                    href={`mailto:${SUPPORT_EMAIL}`}
+                    className="text-indigo-300 hover:underline"
+                  >
+                    {SUPPORT_EMAIL}
+                  </a>
+                </span>
+              </div>
             </form>
           </div>
         </div>
@@ -570,8 +589,19 @@ export function LandingPage() {
 
       <footer className="border-t border-[#181f2e] py-8 text-center text-xs text-[#68738c]">
         <div className="mx-auto max-w-6xl px-5 flex flex-wrap items-center justify-between gap-4">
-          <span>© {new Date().getFullYear()} DockCheck — Supplier Invoice &amp; Receiving Ops</span>
+          <span>
+            © {new Date().getFullYear()} DockCheck · Built by Mitch · Private workspace isolation (zero AI model training)
+          </span>
           <div className="flex items-center gap-5">
+            <a
+              href={`mailto:${SUPPORT_EMAIL}`}
+              className="text-indigo-300 hover:text-white transition"
+            >
+              {SUPPORT_EMAIL}
+            </a>
+            <Link href="/benchmark" className="hover:text-white transition">
+              Free Benchmark
+            </Link>
             <Link href="/audit" className="hover:text-white transition">
               Audit Workspace
             </Link>
