@@ -1,5 +1,6 @@
 import Stripe from "stripe";
 import type { PlanTier, WorkspaceRecord } from "../types";
+import { getPublicAppUrl } from "../app-url";
 
 export const PRICING_PLANS = {
   pro_monthly: {
@@ -34,7 +35,7 @@ export async function createCheckoutRedirect(input: {
   | { mode: "stripe_session" | "payment_link"; url: string }
   | { mode: "unconfigured"; message: string }
 > {
-  const appUrl = process.env.APP_URL || "http://localhost:3001";
+  const appUrl = getPublicAppUrl();
   const { workspace, plan, customerEmail } = input;
 
   // 1) Stripe Checkout API Session (preferred when Secret Key + Price IDs configured)

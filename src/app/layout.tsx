@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { getPublicAppUrl } from "@/lib/app-url";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.APP_URL || "https://dockcheck-production.up.railway.app"
-  ),
+  metadataBase: new URL(getPublicAppUrl()),
   title: "DockCheck — Supplier Invoice vs. PO & 3PL Receiving Auditor",
   description:
     "Catch supplier unit-price hikes, short-ships, ghost SKUs, surprise surcharges, and duplicate invoices in 30 seconds. Free zero-signup margin leakage calculator + 3-way invoice auditor.",

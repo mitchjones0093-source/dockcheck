@@ -10,10 +10,11 @@ import {
   markLeadDripSent,
 } from "../db/repositories";
 import type { LeadCaptureRecord } from "../types";
+import { getPublicAppUrl } from "../app-url";
 import { formatFulfillmentLabel, formatUsd } from "./kit-content";
 
 function getAppUrl(): string {
-  return (process.env.APP_URL || "http://localhost:3001").replace(/\/+$/, "");
+  return getPublicAppUrl();
 }
 
 export function buildKitUrls(lead: Pick<LeadCaptureRecord, "kitToken" | "unsubscribeToken">) {

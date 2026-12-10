@@ -7,6 +7,7 @@ import {
   updateAuditRunStatus,
 } from "../db/repositories";
 import { nowIso } from "../db/client";
+import { getPublicAppUrl } from "../app-url";
 import type { AlertType, AuditRunRecord, WorkspaceRecord } from "../types";
 
 export async function sendEmailMessage(input: {
@@ -227,7 +228,7 @@ export async function dispatchInstantAuditAlerts(
     "Top Findings:",
     topFindings,
     "",
-    `Review & send Dispute Proof Packet in DockCheck: ${process.env.APP_URL || "http://localhost:3001"}/audit`,
+    `Review & send Dispute Proof Packet in DockCheck: ${getPublicAppUrl()}/audit`,
   ].join("\n");
 
   return deliverToWorkspaceChannels({
@@ -293,7 +294,7 @@ export async function runOverdueDisputeSweep(): Promise<{ checked: number; nudge
             `Dispute for ${run.supplierName} (Invoice #${run.invoiceNumber}, PO #${run.poNumber}) has been open for ${daysOpen} days without a recorded credit memo.`,
             `Claim Amount: $${run.totalOverchargeAmount.toFixed(2)}`,
             "",
-            `Open DockCheck to copy your 1-click follow-up bump email: ${process.env.APP_URL || "http://localhost:3001"}/audit`,
+            `Open DockCheck to copy your 1-click follow-up bump email: ${getPublicAppUrl()}/audit`,
           ].join("\n"),
         });
 
@@ -336,7 +337,7 @@ export async function runWeeklyRecoveryDigests(): Promise<{ sent: number }> {
         `Credits Recovered: $${recovered.toFixed(2)}`,
         `Open Supplier Disputes: ${openDisputes}`,
         "",
-        `Open DockCheck: ${process.env.APP_URL || "http://localhost:3001"}/audit`,
+        `Open DockCheck: ${getPublicAppUrl()}/audit`,
       ].join("\n"),
     });
     sent += 1;

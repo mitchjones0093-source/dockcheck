@@ -1,4 +1,5 @@
 import type { LeadCaptureRecord } from "../types";
+import { getPublicAppUrl } from "../app-url";
 
 export interface DisputeScriptItem {
   id: string;
@@ -342,7 +343,7 @@ export function buildDisputeScriptsText(lead: LeadCaptureRecord): string {
   lines.push("");
   lines.push("------------------------------------------------------------------------------");
   lines.push("WANT TO SKIP EXCEL & AUDIT A REAL INVOICE IN 60 SECONDS?");
-  lines.push(`Upload 1 real PO + Supplier Invoice free in DockCheck: ${process.env.APP_URL || "http://localhost:3001"}/audit`);
+  lines.push(`Upload 1 real PO + Supplier Invoice free in DockCheck: ${getPublicAppUrl()}/audit`);
   lines.push("==============================================================================");
 
   return lines.join("\n");

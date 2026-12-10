@@ -1,5 +1,6 @@
 import * as XLSX from "xlsx";
 import type { LeadCaptureRecord } from "../types";
+import { getPublicAppUrl } from "../app-url";
 import {
   buildPrePaymentChecklist,
   formatFulfillmentLabel,
@@ -16,7 +17,7 @@ export function buildLeakageAuditWorkbook(lead: LeadCaptureRecord): Buffer {
   const wb = XLSX.utils.book_new();
   const brand = lead.companyName?.trim() || "Your E-Commerce Brand";
   const b = lead.breakdown;
-  const appUrl = process.env.APP_URL || "http://localhost:3001";
+  const appUrl = getPublicAppUrl();
 
   // ---------------------------------------------------------------------------
   // TAB 1: Leakage Benchmark
