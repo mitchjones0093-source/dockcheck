@@ -56,6 +56,7 @@ export function CfoReportActions({ kitToken }: Props) {
 
           <a
             href={`/api/lead-magnet/xlsx?token=${encodeURIComponent(kitToken)}`}
+            download="DockCheck-3-Way-Match-Kit.xlsx"
             className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-600/20 px-3 py-1.5 text-xs font-semibold text-emerald-200 hover:bg-emerald-600/35 transition"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
@@ -64,6 +65,7 @@ export function CfoReportActions({ kitToken }: Props) {
 
           <a
             href={`/api/lead-magnet/scripts?token=${encodeURIComponent(kitToken)}`}
+            download="DockCheck-Supplier-Dispute-Scripts.txt"
             className="inline-flex items-center gap-1.5 rounded-lg border border-[#2d364d] bg-[#141a29] px-3 py-1.5 text-xs font-semibold text-[#d3ddf4] hover:border-indigo-400 transition"
           >
             <FileText className="h-3.5 w-3.5" />

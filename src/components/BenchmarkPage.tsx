@@ -106,6 +106,13 @@ export function BenchmarkPage() {
   const [activeScriptIdx, setActiveScriptIdx] = useState(0);
   const [copiedScriptId, setCopiedScriptId] = useState<string | null>(null);
   const [copiedShareLink, setCopiedShareLink] = useState(false);
+  const [downloadingAsset, setDownloadingAsset] = useState<
+    "xlsx" | "scripts" | null
+  >(null);
+  const [downloadedAsset, setDownloadedAsset] = useState<
+    "xlsx" | "scripts" | null
+  >(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   useEffect(() => {
     fetch("/api/benchmark", { cache: "no-store" })
@@ -273,6 +280,50 @@ export function BenchmarkPage() {
     await navigator.clipboard.writeText(full);
     setCopiedScriptId(script.id);
     setTimeout(() => setCopiedScriptId(null), 2000);
+  }
+
+  async function handleDownloadAsset(kind: "xlsx" | "scripts") {
+    if (!unlockedKit) return;
+    setDownloadError(null);
+    setDownloadingAsset(kind);
+    try {
+      const url =
+        kind === "xlsx"
+          ? unlockedKit.kitUrls.xlsxUrl
+          : unlockedKit.kitUrls.scriptsUrl;
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) {
+        throw new Error(`Download failed (HTTP ${res.status})`);
+      }
+      const blob = await res.blob();
+      const cd = res.headers.get("content-disposition") || "";
+      const match = cd.match(/filename="([^"]+)"/i);
+      const fallbackName =
+        kind === "xlsx"
+          ? "DockCheck-3-Way-Match-Kit.xlsx"
+          : "DockCheck-Supplier-Dispute-Scripts.txt";
+      const filename = match?.[1] || fallbackName;
+
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+
+      setDownloadedAsset(kind);
+      setTimeout(() => {
+        setDownloadedAsset((prev) => (prev === kind ? null : prev));
+      }, 3000);
+    } catch (err) {
+      setDownloadError(
+        err instanceof Error ? err.message : "Could not download file."
+      );
+    } finally {
+      setDownloadingAsset(null);
+    }
   }
 
   async function handleCopyShareUrl() {
@@ -843,23 +894,33 @@ export function BenchmarkPage() {
 
                 {/* Primary Deliverable Action Buttons */}
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <a
-                    href={unlockedKit.kitUrls.xlsxUrl}
-                    className="flex flex-col justify-between gap-2 rounded-xl border border-emerald-500/45 bg-emerald-600/20 p-3.5 hover:bg-emerald-600/30 transition"
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadAsset("xlsx")}
+                    disabled={downloadingAsset === "xlsx"}
+                    className="flex flex-col justify-between gap-2 rounded-xl border border-emerald-500/45 bg-emerald-600/20 p-3.5 text-left hover:bg-emerald-600/30 transition cursor-pointer disabled:opacity-60"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between w-full">
                       <FileSpreadsheet className="h-5 w-5 text-emerald-300" />
-                      <Download className="h-3.5 w-3.5 text-emerald-300" />
+                      {downloadedAsset === "xlsx" ? (
+                        <Check className="h-4 w-4 text-emerald-300" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5 text-emerald-300" />
+                      )}
                     </div>
                     <div>
                       <div className="text-xs font-bold text-white">
-                        Download Excel Kit (.xlsx)
+                        {downloadingAsset === "xlsx"
+                          ? "Generating Excel..."
+                          : downloadedAsset === "xlsx"
+                            ? "Excel Kit Downloaded ✓"
+                            : "Download Excel Kit (.xlsx)"}
                       </div>
                       <div className="text-[11px] text-emerald-200/80">
                         4 formula-driven tabs
                       </div>
                     </div>
-                  </a>
+                  </button>
 
                   <Link
                     href={unlockedKit.kitUrls.reportUrl}
@@ -880,24 +941,40 @@ export function BenchmarkPage() {
                     </div>
                   </Link>
 
-                  <a
-                    href={unlockedKit.kitUrls.scriptsUrl}
-                    className="flex flex-col justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 p-3.5 hover:bg-amber-500/25 transition"
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadAsset("scripts")}
+                    disabled={downloadingAsset === "scripts"}
+                    className="flex flex-col justify-between gap-2 rounded-xl border border-amber-400/40 bg-amber-500/15 p-3.5 text-left hover:bg-amber-500/25 transition cursor-pointer disabled:opacity-60"
                   >
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between w-full">
                       <FileText className="h-5 w-5 text-amber-300" />
-                      <Download className="h-3.5 w-3.5 text-amber-300" />
+                      {downloadedAsset === "scripts" ? (
+                        <Check className="h-4 w-4 text-emerald-300" />
+                      ) : (
+                        <Download className="h-3.5 w-3.5 text-amber-300" />
+                      )}
                     </div>
                     <div>
                       <div className="text-xs font-bold text-white">
-                        Download Scripts (.txt)
+                        {downloadingAsset === "scripts"
+                          ? "Downloading Scripts..."
+                          : downloadedAsset === "scripts"
+                            ? "Scripts Downloaded ✓"
+                            : "Download Scripts (.txt)"}
                       </div>
                       <div className="text-[11px] text-amber-200/80">
                         5 emails + 12-pt checklist
                       </div>
                     </div>
-                  </a>
+                  </button>
                 </div>
+
+                {downloadError && (
+                  <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                    {downloadError}
+                  </div>
+                )}
 
                 {/* Shareable CFO Link Bar */}
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#243047] bg-[#0a0e17] px-3.5 py-2.5 text-xs">
