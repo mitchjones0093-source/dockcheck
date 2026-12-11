@@ -15,6 +15,7 @@ export async function sendEmailMessage(input: {
   subject: string;
   text: string;
   html?: string;
+  replyTo?: string;
 }): Promise<{ delivered: boolean; provider: string; error?: string }> {
   const from =
     process.env.EMAIL_FROM || "DockCheck Alerts <alerts@dockcheck.app>";
@@ -22,19 +23,22 @@ export async function sendEmailMessage(input: {
   // 1) Resend HTTP API
   if (process.env.RESEND_API_KEY) {
     try {
+      const resendPayload: Record<string, unknown> = {
+        from,
+        to: [input.to],
+        subject: input.subject,
+        text: input.text,
+      };
+      if (input.html) resendPayload.html = input.html;
+      if (input.replyTo) resendPayload.reply_to = input.replyTo;
+
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          from,
-          to: [input.to],
-          subject: input.subject,
-          text: input.text,
-          html: input.html,
-        }),
+        body: JSON.stringify(resendPayload),
       });
       if (!res.ok) {
         const body = await res.text();
@@ -72,6 +76,7 @@ export async function sendEmailMessage(input: {
       await transporter.sendMail({
         from,
         to: input.to,
+        replyTo: input.replyTo,
         subject: input.subject,
         text: input.text,
         html: input.html,

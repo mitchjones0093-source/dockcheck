@@ -129,13 +129,30 @@ async function runLeadMagnetTests() {
   assert.ok(txt.includes("PART 1: 5 COPY-READY SUPPLIER DISPUTE EMAIL SCRIPTS"));
   assert.ok(txt.includes("PART 2: 12-POINT PRE-PAYMENT AP AUDIT CHECKLIST"));
 
-  // 6. Drip sweep advances Stage 1 -> Stage 2 after 5+ days, then respects unsubscribe
-  const sixDaysLater = Date.now() + 6 * 24 * 60 * 60 * 1000;
-  const sweepRes = await runLeadDripSweep(sixDaysLater);
-  assert.equal(sweepRes.sentDay5, 1);
+  // 6. Drip sweep advances Stage 1 -> Stage 2 at Day 2, and Stage 2 -> Stage 3 at Day 5
+  const threeDaysLater = Date.now() + 3 * 24 * 60 * 60 * 1000;
+  const day2Sweep = await runLeadDripSweep(threeDaysLater);
+  assert.equal(day2Sweep.sentDay2, 1);
+  assert.equal((await getLeadByKitToken(second.lead.kitToken))?.dripStage, 2);
 
-  const afterSweep = await getLeadByKitToken(second.lead.kitToken);
-  assert.equal(afterSweep?.dripStage, 2);
+  const sixDaysLater = Date.now() + 6 * 24 * 60 * 60 * 1000;
+  const day5Sweep = await runLeadDripSweep(sixDaysLater);
+  assert.equal(day5Sweep.sentDay5, 1);
+  assert.equal((await getLeadByKitToken(second.lead.kitToken))?.dripStage, 3);
+
+  // Also test fresh lead Stage 0 -> Stage 1 (2-hour personal concierge check-in)
+  const freshLead = await upsertLeadCapture({
+    workspaceId: ws.id,
+    benchmarkSubmissionId: "bmk_3",
+    email: "ops@freshbrand.com",
+    companyName: "Fresh Brand",
+    params: params1,
+    breakdown: breakdown1,
+  });
+  const threeHoursLater = Date.now() + 3 * 60 * 60 * 1000;
+  const conciergeSweep = await runLeadDripSweep(threeHoursLater);
+  assert.equal(conciergeSweep.sentConcierge2h, 1);
+  assert.equal((await getLeadByKitToken(freshLead.lead.kitToken))?.dripStage, 1);
 
   // 7. Unsubscribe token
   const unsub = await markLeadUnsubscribed(second.lead.unsubscribeToken);

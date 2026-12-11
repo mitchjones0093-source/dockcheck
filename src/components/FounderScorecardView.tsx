@@ -545,7 +545,7 @@ export function FounderScorecardView() {
                     </h2>
                     <p className="text-xs text-[#8692ac]">
                       {scorecard.totalKitDownloads} total kit downloads ·{" "}
-                      {scorecard.activeDripLeads} active in Day-2 / Day-5 drip sequence.
+                      {scorecard.activeDripLeads} active in 2h Concierge / Day-2 / Day-5 drip sequence.
                     </p>
                   </div>
                 </div>
@@ -586,8 +586,10 @@ export function FounderScorecardView() {
                           : lead.dripStage === 0
                             ? "Day 0 Sent"
                             : lead.dripStage === 1
-                              ? "Day 2 Sent"
-                              : "Day 5 Done";
+                              ? "2h Concierge Sent"
+                              : lead.dripStage === 2
+                                ? "Day 2 Sent"
+                                : "Day 5 Done";
                         const utm = [lead.utmSource, lead.utmCampaign]
                           .filter(Boolean)
                           .join(" / ");
@@ -625,7 +627,7 @@ export function FounderScorecardView() {
                                 className={`inline-block rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
                                   lead.unsubscribedAt
                                     ? "bg-rose-500/15 text-rose-300"
-                                    : lead.dripStage >= 2
+                                    : lead.dripStage >= 3
                                       ? "bg-emerald-500/15 text-emerald-300"
                                       : "bg-indigo-500/15 text-indigo-300"
                                 }`}

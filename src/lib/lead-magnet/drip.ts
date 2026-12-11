@@ -17,6 +17,14 @@ function getAppUrl(): string {
   return getPublicAppUrl();
 }
 
+export function getFounderReplyTo(): string {
+  return (
+    process.env.FOUNDER_REPLY_TO_EMAIL ||
+    process.env.NEXT_PUBLIC_SUPPORT_EMAIL ||
+    "mitchjones0093@gmail.com"
+  ).trim();
+}
+
 export function buildKitUrls(lead: Pick<LeadCaptureRecord, "kitToken" | "unsubscribeToken">) {
   const base = getAppUrl();
   return {
@@ -95,6 +103,7 @@ export async function sendLeadKitDeliveryEmail(
 
   const res = await sendEmailMessage({
     to: lead.email,
+    replyTo: getFounderReplyTo(),
     subject,
     text,
     html,
@@ -142,29 +151,34 @@ export async function notifyFounderOfNewLead(
 }
 
 /**
- * Built-in 3-touch follow-up drip run by node-cron (or manually from /founder):
- *  - Stage 0 -> 1 (>= 48h after signup): Day-2 "Audit 1 real invoice free" nudge
- *  - Stage 1 -> 2 (>= 120h after signup): Day-5 "Founding Pass $299/yr" ROI email
+ * Built-in 4-touch follow-up drip run by node-cron (every 15 min) or manually from /founder:
+ *  - Stage 0 -> 1 (>= 2h after signup):   Personal 2-hour concierge audit check-in from Mitch
+ *  - Stage 1 -> 2 (>= 48h after signup):  Day-2 "Audit 1 real invoice free" nudge
+ *  - Stage 2 -> 3 (>= 120h after signup): Day-5 "Founding Pass $299/yr" ROI email
  * Automatically skips leads who unsubscribed, upgraded to paid, or already ran a real invoice audit.
  */
 export async function runLeadDripSweep(nowMs = Date.now()): Promise<{
   checked: number;
+  sentConcierge2h: number;
   sentDay2: number;
   sentDay5: number;
   skippedConverted: number;
 }> {
   const leads = await listLeadCaptures();
   let checked = 0;
+  let sentConcierge2h = 0;
   let sentDay2 = 0;
   let sentDay5 = 0;
   let skippedConverted = 0;
 
+  const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
   const TWO_DAYS_MS = 48 * 60 * 60 * 1000;
   const FIVE_DAYS_MS = 120 * 60 * 60 * 1000;
+  const replyTo = getFounderReplyTo();
 
   for (const lead of leads) {
     if (lead.unsubscribedAt) continue;
-    if (lead.dripStage >= 2) continue;
+    if (lead.dripStage >= 3) continue;
     checked += 1;
 
     // Auto-stop if the lead's workspace already upgraded or audited a real invoice
@@ -185,11 +199,45 @@ export async function runLeadDripSweep(nowMs = Date.now()): Promise<{
     if (!Number.isFinite(createdMs)) continue;
     const ageMs = nowMs - createdMs;
     const urls = buildKitUrls(lead);
-    const brand = lead.companyName?.trim() || "your brand";
+    const brand = lead.companyName?.trim() || "your team";
+    const stackName =
+      lead.fulfillmentModel === "amazon_fba"
+        ? "Amazon FBA"
+        : lead.fulfillmentModel === "3pl"
+          ? "3PL"
+          : "in-house warehouse";
+    const paybackDaysLabel =
+      lead.breakdown.paybackDaysOnAnnualPlan === 1
+        ? "1 day"
+        : `${lead.breakdown.paybackDaysOnAnnualPlan} days`;
 
-    if (lead.dripStage === 0 && ageMs >= TWO_DAYS_MS) {
+    if (lead.dripStage === 0 && ageMs >= TWO_HOURS_MS) {
       await sendEmailMessage({
         to: lead.email,
+        replyTo,
+        subject: lead.companyName?.trim()
+          ? `quick question on ${lead.companyName.trim()}'s supplier benchmark`
+          : `quick question on your supplier leakage benchmark`,
+        text: [
+          `Hey — Mitch here (founder of DockCheck).`,
+          ``,
+          `Saw you unlocked the 3-Way Match & Dispute Kit for ${brand} (${formatUsd(lead.totalAnnualLeakage)}/yr modeled leakage on ${stackName}).`,
+          ``,
+          `If you don't feel like wrestling with Excel formulas, just hit reply and attach 1 recent supplier PDF invoice + PO — I'll personally run a 5-minute concierge audit on it for you free and send back every hidden price hike, short-ship, or surcharge we find.`,
+          ``,
+          `Or you can drop it into DockCheck yourself anytime in 60 seconds: ${urls.auditUrl}`,
+          ``,
+          `— Mitch`,
+          ``,
+          `1-click unsubscribe: ${urls.unsubscribeUrl}`,
+        ].join("\n"),
+      });
+      await markLeadDripSent({ leadId: lead.id, dripStage: 1 });
+      sentConcierge2h += 1;
+    } else if (lead.dripStage === 1 && ageMs >= TWO_DAYS_MS) {
+      await sendEmailMessage({
+        to: lead.email,
+        replyTo,
         subject: `Quick check: did you test 1 real supplier invoice yet?`,
         text: [
           `Hi there,`,
@@ -199,7 +247,7 @@ export async function runLeadDripSweep(nowMs = Date.now()): Promise<{
           `If the Excel 3-way match template felt tedious to copy/paste from PDF invoices, you can test 1 real PO + supplier invoice in DockCheck completely free in under 60 seconds:`,
           `${urls.auditUrl}`,
           ``,
-          `It catches silent unit-price hikes, ${lead.fulfillmentModel === "amazon_fba" ? "Amazon FBA" : "3PL"} short-ships, ghost SKUs, surprise surcharges, and duplicate invoices automatically — and drafts the dispute proof packet for you.`,
+          `It catches silent unit-price hikes, ${stackName} short-ships, ghost SKUs, surprise surcharges, and duplicate invoices automatically — and drafts the dispute proof packet for you.`,
           ``,
           `Your CFO Leakage Report link is still live here: ${urls.reportUrl}`,
           ``,
@@ -208,18 +256,19 @@ export async function runLeadDripSweep(nowMs = Date.now()): Promise<{
           `1-click unsubscribe: ${urls.unsubscribeUrl}`,
         ].join("\n"),
       });
-      await markLeadDripSent({ leadId: lead.id, dripStage: 1 });
+      await markLeadDripSent({ leadId: lead.id, dripStage: 2 });
       sentDay2 += 1;
-    } else if (lead.dripStage === 1 && ageMs >= FIVE_DAYS_MS) {
+    } else if (lead.dripStage === 2 && ageMs >= FIVE_DAYS_MS) {
       await sendEmailMessage({
         to: lead.email,
-        subject: `Stopping ${formatUsd(lead.breakdown.monthlyLeakage)}/mo in supplier billing leaks (payback: ${lead.breakdown.paybackDaysOnAnnualPlan} days)`,
+        replyTo,
+        subject: `Stopping ${formatUsd(lead.breakdown.monthlyLeakage)}/mo in supplier billing leaks (payback: ${paybackDaysLabel})`,
         text: [
           `Hi there,`,
           ``,
           `Last quick note on your ${brand} supplier leakage benchmark (${formatUsd(lead.totalAnnualLeakage)}/yr modeled leak + ${lead.breakdown.hoursWastedMonthly} hrs/mo spent checking spreadsheets).`,
           ``,
-          `Most lean Shopify & Amazon teams catch a single $400–$1,600 price hike or short-ship on their very first audited invoice — which pays for the entire DockCheck Founding Annual Pass ($299/yr) in ${lead.breakdown.paybackDaysOnAnnualPlan} day(s).`,
+          `Most lean Shopify & Amazon teams catch a single $400–$1,600 price hike or short-ship on their very first audited invoice — which pays for the entire DockCheck Founding Annual Pass ($299/yr) in ${paybackDaysLabel}.`,
           ``,
           `• Test 1 real invoice free first: ${urls.auditUrl}`,
           `• Lock in Founding Annual Pass ($299/yr — 49% off forever): ${urls.upgradeUrl}`,
@@ -231,12 +280,12 @@ export async function runLeadDripSweep(nowMs = Date.now()): Promise<{
           `1-click unsubscribe: ${urls.unsubscribeUrl}`,
         ].join("\n"),
       });
-      await markLeadDripSent({ leadId: lead.id, dripStage: 2 });
+      await markLeadDripSent({ leadId: lead.id, dripStage: 3 });
       sentDay5 += 1;
     }
   }
 
-  return { checked, sentDay2, sentDay5, skippedConverted };
+  return { checked, sentConcierge2h, sentDay2, sentDay5, skippedConverted };
 }
 
 function escapeCsvCell(val: unknown): string {

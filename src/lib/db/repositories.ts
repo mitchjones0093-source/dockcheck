@@ -1292,7 +1292,7 @@ export async function getFounderScorecard(): Promise<FounderScorecard> {
   const totalLeadsCaptured = leads.length;
   const totalKitDownloads = leads.reduce((s, l) => s + l.downloadCount, 0);
   const activeDripLeads = leads.filter(
-    (l) => !l.unsubscribedAt && l.dripStage < 2
+    (l) => !l.unsubscribedAt && l.dripStage < 3
   ).length;
 
   const totalHiddenLeakageExposed = benchmarks.reduce(
